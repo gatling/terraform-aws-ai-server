@@ -1,0 +1,285 @@
+# terraform-aws-ai-server
+
+Terraform module to deploy a [Gatling AI Server](https://docs.gatling.io/ai/server/) on AWS ECS Fargate, behind an
+HTTPS Application Load Balancer. Gatling AI Server is the MCP server that converts JMeter test plans to Gatling
+simulations for Gatling Enterprise users, from their AI assistant.
+
+## Features
+
+- Runs the Gatling AI Server as one ECS Fargate task, never two at once
+- Serves it over HTTPS on an internet-facing Application Load Balancer, with your ACM certificate
+- Reads the model API key and the MCP request state key from AWS Secrets Manager
+- Passes any other setting of the server as an environment variable
+- Sends the server's log to CloudWatch Logs
+- Creates the IAM roles and the security groups it needs
+
+## Prerequisites
+
+- Terraform `>= 1.5`
+- AWS provider `>= 6.0`
+- A VPC with:
+  - at least two public subnets in different Availability Zones for the load balancer, each a `/27` or larger with at
+    least eight free IP addresses;
+  - subnets for the task, in Availability Zones of the load balancer's subnets: public subnets, where the task gets a
+    public IP address (`task.assign-public-ip = true`, the default), or private subnets with a NAT gateway
+    (`task.assign-public-ip = false`). The task connects out over HTTPS to Docker Hub, which serves its image, to
+    `auth.gatling.io`, which signs users in, and to your model endpoint.
+- A hostname for the server, such as `gatling-ai.example.com`, in a DNS zone you manage, and an ACM certificate for it
+  in the region you deploy to.
+- An OpenAI-compatible model endpoint, the model's name, and an API key.
+- A Gatling Enterprise account for each user.
+
+> [!IMPORTANT]
+> This module does **not** create any networking resources (VPC, subnets, NAT gateway), the certificate, or the DNS
+> record. The first ones must be provided as inputs; you create the DNS record once the module is applied.
+
+## Install
+
+### 1. Store the secrets in AWS Secrets Manager
+
+```console
+aws secretsmanager create-secret --name gatling-ai-server/model-api-key --secret-string '<ModelAPIKey>'
+aws secretsmanager create-secret --name gatling-ai-server/request-state-key --secret-string "$(openssl rand -base64 32)"
+```
+
+Each command prints the secret's `ARN`: pass it whole, with the hyphen and 6 random characters Secrets Manager adds to
+the name, since the module grants access to that exact ARN. The request state key signs the questions the server asks
+stateless MCP clients: without it, those clients are asked no question, and the server logs a warning at startup.
+
+A secret encrypted with a customer managed KMS key also needs `kms:Decrypt` on that key for the role
+`<name>-execution-role` the module creates.
+
+### 2. Add the module
+
+```hcl
+module "ai-server" {
+  source  = "gatling/ai-server/aws"
+  version = "0.1.0"
+
+  vpc-id = "<VpcId>"
+
+  load-balancer = {
+    subnets         = ["<PublicSubnetId1>", "<PublicSubnetId2>"]
+    certificate-arn = "<CertificateARN>"
+  }
+
+  task = {
+    subnets = ["<PublicSubnetId1>", "<PublicSubnetId2>"]
+    image   = "gatlingcorp/gatling-ai-server:<Version>"
+  }
+
+  server = {
+    public-base-url = "https://gatling-ai.example.com"
+    model = {
+      base-url           = "<ModelEndpointBaseURL>"
+      name               = "<ModelName>"
+      api-key-secret-arn = "<ModelApiKeySecretARN>"
+    }
+    request-state-key-secret-arn = "<RequestStateKeySecretARN>"
+  }
+}
+```
+
+> [!WARNING]
+> Pin `task.image` to a release version in production, and upgrade on purpose. The default,
+> `gatlingcorp/gatling-ai-server:latest`, points to the version Gatling published last, and every new task pulls it
+> again: a restart can change the version.
+
+The [complete example](example/) lists every input.
+
+### 3. Apply it
+
+```console
+terraform init
+terraform apply
+```
+
+### 4. Point the hostname at the load balancer
+
+With Route 53, add an alias record:
+
+```hcl
+resource "aws_route53_record" "ai-server" {
+  zone_id = "<HostedZoneId>"
+  name    = "gatling-ai.example.com"
+  type    = "A"
+
+  alias {
+    name                   = module.ai-server.load-balancer-dns-name
+    zone_id                = module.ai-server.load-balancer-zone-id
+    evaluate_target_health = false
+  }
+}
+```
+
+With another DNS provider, create a `CNAME` record from the hostname to the `load-balancer-dns-name` output.
+
+### 5. Check the server
+
+```console
+curl -fsS https://gatling-ai.example.com/q/health/ready
+curl -i https://gatling-ai.example.com/mcp
+```
+
+The first answers once the server is ready. The second answers `401 Unauthorized`, with a `WWW-Authenticate` header
+whose `resource_metadata` URL starts with `server.public-base-url`: if it doesn't, fix that input.
+
+The server's log is in the CloudWatch log group `/ecs/<name>-service`:
+
+```console
+aws logs tail /ecs/gatling-ai-server-service --follow
+```
+
+### 6. Convert a first plan
+
+Add the server to your AI assistant, for example Claude Code:
+
+```console
+claude mcp add --transport http --scope user gatling-ai https://gatling-ai.example.com/mcp
+```
+
+Then run `/mcp` in Claude Code, choose `gatling-ai`, and sign in with your Gatling Enterprise account. The
+[documentation](https://docs.gatling.io/ai/server/connect/) covers the other assistants.
+
+From a clone of this repository, ask your assistant:
+
+```text
+Convert samples/EcommApp.zip to a Gatling simulation.
+```
+
+[`samples/EcommApp.zip`](samples/EcommApp.zip) holds the JMeter plan of an e-commerce site and the two CSV files it
+reads.
+
+## Inputs
+
+| Name | Description | Default |
+|---|---|---|
+| `name` | Name of the deployment: the load balancer and its target group take it, the other resources start with it. 1 to 32 letters, digits and hyphens | `"gatling-ai-server"` |
+| `vpc-id` | ID of the VPC of the subnets | required |
+| `load-balancer.subnets` | At least two public subnets, in different Availability Zones | required |
+| `load-balancer.certificate-arn` | ARN of the ACM certificate of the public base URL's hostname | required |
+| `load-balancer.ingress-cidrs` | IPv4 CIDR blocks allowed to reach the load balancer on port 443 | `["0.0.0.0/0"]` |
+| `task.subnets` | Subnets of the task, in Availability Zones of `load-balancer.subnets` | required |
+| `task.security-groups` | Up to four security groups added to the task's own | `[]` |
+| `task.assign-public-ip` | Gives the task a public IP address, for public subnets | `true` |
+| `task.cpu` | CPU units of the task, with `task.memory` a [size Fargate supports](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html#fargate-tasks-size) | `1024` |
+| `task.memory` | Memory of the task, in MiB | `2048` |
+| `task.cpu-architecture` | `X86_64` or `ARM64` | `"X86_64"` |
+| `task.image` | Image of the server | `"gatlingcorp/gatling-ai-server:latest"` |
+| `task.environment` | Other settings of the server, as environment variables | `{}` |
+| `task.cloudwatch-logs.retention-in-days` | Days the server's log is kept | `30` |
+| `server.public-base-url` | The `https://` URL clients reach the server at, with no path | required |
+| `server.model.base-url` | Root of the OpenAI-compatible model endpoint, such as `https://api.openai.com/v1` | required |
+| `server.model.name` | Name of the model at the provider | required |
+| `server.model.api-key-secret-arn` | Full ARN of the Secrets Manager secret holding the model API key | required |
+| `server.request-state-key-secret-arn` | Full ARN of the Secrets Manager secret holding the MCP request state key | `null` |
+| `tags` | Tags added to every resource | `{}` |
+
+### Other settings of the server
+
+`task.environment` passes any other setting the server reads, as listed in the
+[configuration reference](https://docs.gatling.io/ai/server/configuration/):
+
+```hcl
+task = {
+  subnets = ["<SubnetId>"]
+  environment = {
+    GATLING_CONVERSIONS_HISTORY_ENABLED = "true"
+    QUARKUS_LOG_CONSOLE_JSON_ENABLED    = "true"
+  }
+}
+```
+
+- The load balancer closes a connection after 630 seconds of silence, and a tool call answers at its end: keep
+  `GATLING_SERVER_SYNC_TIMEOUT` at or below its default, `PT9M30S`.
+- Put no secret there: the environment is readable in the task definition and stored in the Terraform state. The module
+  refuses the variables it sets from `server`.
+
+## Outputs
+
+| Name | Description |
+|---|---|
+| `load-balancer-dns-name` | DNS name of the load balancer, which the public base URL's hostname points to |
+| `load-balancer-zone-id` | Route 53 hosted zone ID of the load balancer, for an alias record |
+| `url` | The server's public base URL, with no trailing slash: MCP clients connect to it followed by `/mcp` |
+
+## Data and restarts
+
+The server's data resets at each restart. As the Gatling Control Plane's module, this module gives the task no
+persistent storage: every time the task stops, after an apply that changes it, a Fargate maintenance, or a crash, the
+server loses:
+
+- the conversions running, the uploads, and the download links, which it keeps in memory;
+- the model token counts of the current quota window, so the quota starts over, and the audit trail, which it keeps in
+  the task's storage;
+- the conversion history, when `GATLING_CONVERSIONS_HISTORY_ENABLED` is `true`.
+
+ECS starts the new task once the old one has stopped, so the server is unavailable in between: two tasks never run at
+once, since a second one would hold none of the first one's conversions.
+
+ECS reads the secrets when a task starts. After you change a secret's value, start a new task:
+
+```console
+aws ecs update-service --cluster <name>-cluster --service <name>-service --force-new-deployment
+```
+
+## Upgrade
+
+Set `task.image` to the new version and apply. The running task stops, with its conversions, before the new one
+starts.
+
+## Uninstall
+
+```console
+terraform destroy
+```
+
+The log group goes with the module. Then delete the DNS record and the secrets:
+
+```console
+aws secretsmanager delete-secret --secret-id <SecretARN>
+```
+
+## Examples
+
+- [Complete example](example/)
+
+## Requirements
+
+| Name                                                          | Version |
+|---------------------------------------------------------------|---------|
+| [terraform](https://www.terraform.io/)                        | >= 1.5  |
+| [aws](https://registry.terraform.io/providers/hashicorp/aws/) | >= 6.0  |
+
+## Providers
+
+| Name                                                          |
+|---------------------------------------------------------------|
+| [aws](https://registry.terraform.io/providers/hashicorp/aws/) |
+
+## Resources
+
+| Name                             | Type        |
+|----------------------------------|-------------|
+| `aws_ecs_cluster`                | resource    |
+| `aws_ecs_task_definition`        | resource    |
+| `aws_ecs_service`                | resource    |
+| `aws_cloudwatch_log_group`       | resource    |
+| `aws_iam_role`                   | resource    |
+| `aws_iam_policy`                 | resource    |
+| `aws_iam_role_policy_attachment` | resource    |
+| `aws_lb`                         | resource    |
+| `aws_lb_target_group`            | resource    |
+| `aws_lb_listener`                | resource    |
+| `aws_security_group`             | resource    |
+| `aws_partition`                  | data source |
+| `aws_region`                     | data source |
+| `aws_subnet`                     | data source |
+
+## Documentation
+
+- [Gatling AI Server](https://docs.gatling.io/ai/server/)
+
+## License
+
+Apache 2.0 — see [LICENSE](LICENSE) for details.

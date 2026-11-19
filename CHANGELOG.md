@@ -1,0 +1,7 @@
+- Deploy the Gatling AI Server as one ECS Fargate task, 1 vCPU and 2 GB by default, on x86_64 or ARM64, behind an internet-facing Application Load Balancer that serves HTTPS with your ACM certificate, TLS 1.2 and later.
+- Set the server's public base URL and model endpoint, read the model API key and the optional MCP request state key from AWS Secrets Manager, and pass any other setting of the server with `task.environment`.
+- Run one task at a time: a deployment stops the running task before it starts the next one.
+- Keep a client's connection open through the longest tool call, 9 min 30 s, with a 630-second idle timeout on the load balancer.
+- Restrict the task to HTTP from the load balancer, and the load balancer to HTTPS from `load-balancer.ingress-cidrs`.
+- Send the server's log to a CloudWatch log group, kept 30 days by default.
+- Output the load balancer's DNS name and hosted zone ID, for a Route 53 alias record, and the server's URL.
