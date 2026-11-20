@@ -5,11 +5,8 @@ server Gatling Enterprise customers host to convert JMeter plans to Gatling, as 
 Application Load Balancer. It is modelled on `gatling/terraform-aws-control-plane` and kept to the bare minimum that
 works.
 
-Its design is recorded in the vault task
-[Deploy gatling-ai-server on AWS with a Terraform module (2026-11-19)](https://github.com/gatling/gatling-agent-vault/blob/main/Tasks/2026/11/Deploy%20gatling-ai-server%20on%20AWS%20with%20a%20Terraform%20module%20%282026-11-19%29.md),
-in `gatling/gatling-agent-vault`, and its journal. The server's settings are listed in `gatling/gatling-agent-poc`, in
-`gatling-mcp-quarkus/application/gatling-ai-server/src/main/docker/README.md`: check a setting's name there before
-using it. The customer documentation is https://docs.gatling.io/ai/server/.
+The server's settings are listed in the [configuration reference](https://docs.gatling.io/ai/server/configuration/): check a setting's name there before using it. The customer
+documentation is https://docs.gatling.io/ai/server/.
 
 ## Layout
 
@@ -40,8 +37,10 @@ output updates the README's tables and `example/main.tf` in the same commit.
 - Commit subjects are conventional, `type: summary` (`feat`, `fix`, `chore`, `docs`), with no scope.
 - Every user-visible change adds one bullet to `CHANGELOG.md`: one sentence, starting with a verb, as the existing
   bullets. The file holds `No changes` when nothing is pending; the release publishes it as the release's notes.
-- Pull request bodies follow the template of `gatling-agent-poc`'s `pr` skill: one `Closes:` or `Task:` line naming
-  the vault task, then the sections Merge Danger, TL;DR, Why, Sketch and Evidence, in that order.
+- Pull request bodies hold the sections Merge Danger, TL;DR, Why, Sketch and Evidence, in that order.
+- Dependabot's pull requests are squashed and merged by the `Auto Merge` workflow once their `Build` passes.
+- `main` requires signed commits: the `Release` workflow makes its commits through GitHub's API, which signs them
+  (`.github/scripts/commit-via-api.sh`), never with `git push`.
 
 ## Release
 

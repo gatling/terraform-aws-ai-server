@@ -58,8 +58,8 @@ jobs:
 
       - name: Reset Changelog
         if: ${{ !contains(inputs.bump, 'milestone') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "No changes" > CHANGELOG.md
-          git add CHANGELOG.md
-          git commit -m "chore: reset CHANGELOG.md after release"
-          git push
+          .github/scripts/commit-via-api.sh "chore: reset CHANGELOG.md after release" CHANGELOG.md
