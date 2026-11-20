@@ -42,6 +42,7 @@ output updates the README's tables and `example/main.tf` in the same commit.
   bullets. The file holds `No changes` when nothing is pending; the release publishes it as the release's notes.
 - Pull request bodies follow the template of `gatling-agent-poc`'s `pr` skill: one `Closes:` or `Task:` line naming
   the vault task, then the sections Merge Danger, TL;DR, Why, Sketch and Evidence, in that order.
+- Dependabot's pull requests are squashed and merged by the `Auto Merge` workflow once their `Build` passes.
 
 ## Release
 
