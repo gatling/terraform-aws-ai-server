@@ -43,6 +43,8 @@ output updates the README's tables and `example/main.tf` in the same commit.
 - Pull request bodies follow the template of `gatling-agent-poc`'s `pr` skill: one `Closes:` or `Task:` line naming
   the vault task, then the sections Merge Danger, TL;DR, Why, Sketch and Evidence, in that order.
 - Dependabot's pull requests are squashed and merged by the `Auto Merge` workflow once their `Build` passes.
+- `main` requires signed commits: the `Release` workflow makes its commits through GitHub's API, which signs them
+  (`.github/scripts/commit-via-api.sh`), never with `git push`.
 
 ## Release
 
