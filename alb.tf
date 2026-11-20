@@ -1,14 +1,14 @@
 resource "aws_security_group" "load_balancer" {
   name        = "${var.name}-load-balancer"
   description = "Gatling AI Server load balancer: HTTPS from the clients"
-  vpc_id      = var.vpc-id
+  vpc_id      = var.vpc_id
 
   ingress {
     description = "HTTPS from the clients"
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
-    cidr_blocks = var.load-balancer.ingress-cidrs
+    cidr_blocks = var.load_balancer.ingress_cidrs
   }
 
   egress {
@@ -24,7 +24,7 @@ resource "aws_security_group" "load_balancer" {
 resource "aws_security_group" "task" {
   name        = "${var.name}-task"
   description = "Gatling AI Server task: HTTP from its load balancer only"
-  vpc_id      = var.vpc-id
+  vpc_id      = var.vpc_id
 
   ingress {
     description     = "HTTP from the load balancer"
@@ -49,7 +49,7 @@ resource "aws_lb" "gatling_load_balancer" {
   name               = var.name
   internal           = false
   load_balancer_type = "application"
-  subnets            = var.load-balancer.subnets
+  subnets            = var.load_balancer.subnets
   security_groups    = [aws_security_group.load_balancer.id]
 
   # A tool call answers at its end, up to 9 min 30 s after it starts (GATLING_SERVER_SYNC_TIMEOUT): the connection stays
@@ -58,8 +58,8 @@ resource "aws_lb" "gatling_load_balancer" {
 
   lifecycle {
     precondition {
-      condition     = length(distinct(data.aws_subnet.load_balancer[*].availability_zone)) == length(var.load-balancer.subnets)
-      error_message = "Every subnet of load-balancer.subnets must be in a different Availability Zone: a load balancer takes one subnet per zone."
+      condition     = length(distinct(data.aws_subnet.load_balancer[*].availability_zone)) == length(var.load_balancer.subnets)
+      error_message = "Every subnet of load_balancer.subnets must be in a different Availability Zone: a load balancer takes one subnet per zone."
     }
   }
 
@@ -68,7 +68,7 @@ resource "aws_lb" "gatling_load_balancer" {
 
 resource "aws_lb_target_group" "gatling_target_group" {
   name        = var.name
-  vpc_id      = var.vpc-id
+  vpc_id      = var.vpc_id
   target_type = "ip"
   protocol    = "HTTP"
   port        = local.container_port
@@ -95,7 +95,7 @@ resource "aws_lb_listener" "https" {
   protocol          = "HTTPS"
   # TLS 1.3 and 1.2 only
   ssl_policy      = "ELBSecurityPolicy-TLS13-1-2-2021-06"
-  certificate_arn = var.load-balancer.certificate-arn
+  certificate_arn = var.load_balancer.certificate_arn
 
   default_action {
     type             = "forward"

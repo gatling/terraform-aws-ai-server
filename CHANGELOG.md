@@ -2,6 +2,6 @@
 - Set the server's public base URL and model endpoint, read the model API key and the optional MCP request state key from AWS Secrets Manager, and pass any other setting of the server with `task.environment`.
 - Run one task at a time: a deployment stops the running task before it starts the next one.
 - Keep a client's connection open through the longest tool call, 9 min 30 s, with a 630-second idle timeout on the load balancer.
-- Restrict the task to HTTP from the load balancer, and the load balancer to HTTPS from `load-balancer.ingress-cidrs`.
+- Restrict the task to HTTP from the load balancer, and the load balancer to HTTPS from `load_balancer.ingress_cidrs`.
 - Send the server's log to a CloudWatch log group, kept 30 days by default.
 - Output the load balancer's DNS name and hosted zone ID, for a Route 53 alias record, and the server's URL.

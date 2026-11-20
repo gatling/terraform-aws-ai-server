@@ -4,59 +4,59 @@ provider "aws" {
 
 # Deploy a Gatling AI Server on AWS ECS Fargate, behind an HTTPS load balancer
 # Reference: https://docs.gatling.io/ai/server/
-module "ai-server" {
+module "ai_server" {
   # From the Terraform Registry: source = "gatling/ai-server/aws"
   source = "../"
   # name   = "gatling-ai-server"
-  vpc-id = "<VpcId>"
+  vpc_id = "<VpcId>"
 
-  load-balancer = {
+  load_balancer = {
     subnets         = ["<PublicSubnetId1>", "<PublicSubnetId2>"]
-    certificate-arn = "<CertificateARN>"
-    # ingress-cidrs   = ["0.0.0.0/0"]
+    certificate_arn = "<CertificateARN>"
+    # ingress_cidrs   = ["0.0.0.0/0"]
   }
 
   task = {
     subnets = ["<SubnetId1>", "<SubnetId2>"]
     # Pin the version you run in production
     # image            = "gatlingcorp/gatling-ai-server:latest"
-    # security-groups  = []
-    # assign-public-ip = true
+    # security_groups  = []
+    # assign_public_ip = true
     # cpu              = 1024
     # memory           = 2048
-    # cpu-architecture = "X86_64"
+    # cpu_architecture = "X86_64"
     # Any other setting of the server
     # Reference: https://docs.gatling.io/ai/server/configuration/
     # environment = {
     #   GATLING_CONVERSIONS_HISTORY_ENABLED = "true"
     # }
-    # cloudwatch-logs = {
-    #   retention-in-days = 30
+    # cloudwatch_logs = {
+    #   retention_in_days = 30
     # }
   }
 
   server = {
-    public-base-url = "https://<Hostname>"
+    public_base_url = "https://<Hostname>"
     # Secret ARNs: the full ARN create-secret prints, ending with the 6 random characters Secrets Manager adds to the name
     model = {
-      base-url           = "<ModelEndpointBaseURL>"
+      base_url           = "<ModelEndpointBaseURL>"
       name               = "<ModelName>"
-      api-key-secret-arn = "arn:aws:secretsmanager:<Region>:<AccountId>:secret:<ModelApiKeySecretName>-XXXXXX"
+      api_key_secret_arn = "arn:aws:secretsmanager:<Region>:<AccountId>:secret:<ModelApiKeySecretName>-XXXXXX"
     }
-    # request-state-key-secret-arn = "arn:aws:secretsmanager:<Region>:<AccountId>:secret:<RequestStateKeySecretName>-XXXXXX"
+    # request_state_key_secret_arn = "arn:aws:secretsmanager:<Region>:<AccountId>:secret:<RequestStateKeySecretName>-XXXXXX"
   }
 
   # tags = {}
 }
 
-output "load-balancer-dns-name" {
-  value = module.ai-server.load-balancer-dns-name
+output "load_balancer_dns_name" {
+  value = module.ai_server.load_balancer_dns_name
 }
 
-output "load-balancer-zone-id" {
-  value = module.ai-server.load-balancer-zone-id
+output "load_balancer_zone_id" {
+  value = module.ai_server.load_balancer_zone_id
 }
 
 output "url" {
-  value = module.ai-server.url
+  value = module.ai_server.url
 }
