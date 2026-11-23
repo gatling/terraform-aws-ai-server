@@ -4,7 +4,7 @@ Terraform module to deploy a [Gatling AI Server](https://docs.gatling.io/ai/serv
 HTTPS Application Load Balancer. Gatling AI Server is the MCP server that converts JMeter test plans to Gatling
 simulations for Gatling Enterprise users, from their AI assistant.
 
-![Your users' AI assistant sends MCP over HTTPS to an Application Load Balancer in your VPC's public subnets, which ends TLS with your ACM certificate, keeps idle connections 630 s and forwards HTTP on port 8080 to Gatling AI Server, one Fargate task with no volume; the task reads the secrets you created in Secrets Manager at start and sends its logs to a CloudWatch log group kept 30 days; the server sends code snippets to your model endpoint and validates tokens against Gatling's sign-in service, where users sign in from their browser](https://raw.githubusercontent.com/gatling/terraform-aws-ai-server/main/docs/architecture.png)
+![Your users' AI assistant sends MCP over HTTPS to an Application Load Balancer in your VPC's public subnets, which ends TLS with your ACM certificate, keeps idle connections 630 s and forwards HTTP on port 8080 to Gatling AI Server, one Fargate task with no volume; the task reads the secrets you created in Secrets Manager at start and sends its logs to a CloudWatch log group kept 30 days; the server sends code snippets to your model endpoint and validates tokens against Gatling's sign-in service, where users sign in from their browser](https://github.com/gatling/terraform-aws-ai-server/raw/main/docs/architecture.png)
 
 ## Features
 
