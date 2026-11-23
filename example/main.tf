@@ -28,7 +28,7 @@ module "ai_server" {
     # Any other setting of the server
     # Reference: https://docs.gatling.io/ai/server/configuration/
     # environment = {
-    #   GATLING_CONVERSIONS_HISTORY_ENABLED = "true"
+    #   QUARKUS_LOG_CONSOLE_JSON_ENABLED = "true"
     # }
     # cloudwatch_logs = {
     #   retention_in_days = 30

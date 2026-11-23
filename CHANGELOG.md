@@ -5,3 +5,5 @@
 - Restrict the task to HTTP from the load balancer, and the load balancer to HTTPS from `load_balancer.ingress_cidrs`.
 - Send the server's log to a CloudWatch log group, kept 30 days by default.
 - Output the load balancer's DNS name and hosted zone ID, for a Route 53 alias record, and the server's URL.
+- Let the task reach Docker Hub, `auth.gatling.io`, the model endpoint, and `api.gatling.io`, the Gatling Enterprise API, which upcoming releases of the server call.
+- Mount no volume: the server keeps nothing across a restart, and the README lists what a restart resets.

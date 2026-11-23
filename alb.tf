@@ -34,7 +34,8 @@ resource "aws_security_group" "task" {
     security_groups = [aws_security_group.load_balancer.id]
   }
 
-  # Docker Hub, auth.gatling.io and the model endpoint
+  # Docker Hub, auth.gatling.io, the model endpoint, and api.gatling.io: the Gatling Enterprise API, which upcoming
+  # releases of the server call
   egress {
     from_port   = 0
     to_port     = 0
