@@ -21,8 +21,8 @@ simulations for Gatling Enterprise users, from their AI assistant.
   - at least two public subnets in different Availability Zones for the load balancer, each a `/27` or larger with at
     least eight free IP addresses;
   - subnets for the task, in Availability Zones of the load balancer's subnets: public subnets, where the task gets a
-    public IP address (`task.assign-public-ip = true`, the default), or private subnets with a NAT gateway
-    (`task.assign-public-ip = false`). The task connects out over HTTPS to Docker Hub, which serves its image, to
+    public IP address (`task.assign_public_ip = true`, the default), or private subnets with a NAT gateway
+    (`task.assign_public_ip = false`). The task connects out over HTTPS to Docker Hub, which serves its image, to
     `auth.gatling.io`, which signs users in, and to your model endpoint.
 - A hostname for the server, such as `gatling-ai.example.com`, in a DNS zone you manage, and an ACM certificate for it
   in the region you deploy to.
@@ -52,15 +52,15 @@ A secret encrypted with a customer managed KMS key also needs `kms:Decrypt` on t
 ### 2. Add the module
 
 ```hcl
-module "ai-server" {
+module "ai_server" {
   source  = "gatling/ai-server/aws"
   version = "0.1.0"
 
-  vpc-id = "<VpcId>"
+  vpc_id = "<VpcId>"
 
-  load-balancer = {
+  load_balancer = {
     subnets         = ["<PublicSubnetId1>", "<PublicSubnetId2>"]
-    certificate-arn = "<CertificateARN>"
+    certificate_arn = "<CertificateARN>"
   }
 
   task = {
@@ -69,13 +69,13 @@ module "ai-server" {
   }
 
   server = {
-    public-base-url = "https://gatling-ai.example.com"
+    public_base_url = "https://gatling-ai.example.com"
     model = {
-      base-url           = "<ModelEndpointBaseURL>"
+      base_url           = "<ModelEndpointBaseURL>"
       name               = "<ModelName>"
-      api-key-secret-arn = "<ModelApiKeySecretARN>"
+      api_key_secret_arn = "<ModelApiKeySecretARN>"
     }
-    request-state-key-secret-arn = "<RequestStateKeySecretARN>"
+    request_state_key_secret_arn = "<RequestStateKeySecretARN>"
   }
 }
 ```
@@ -99,20 +99,20 @@ terraform apply
 With Route 53, add an alias record:
 
 ```hcl
-resource "aws_route53_record" "ai-server" {
+resource "aws_route53_record" "ai_server" {
   zone_id = "<HostedZoneId>"
   name    = "gatling-ai.example.com"
   type    = "A"
 
   alias {
-    name                   = module.ai-server.load-balancer-dns-name
-    zone_id                = module.ai-server.load-balancer-zone-id
+    name                   = module.ai_server.load_balancer_dns_name
+    zone_id                = module.ai_server.load_balancer_zone_id
     evaluate_target_health = false
   }
 }
 ```
 
-With another DNS provider, create a `CNAME` record from the hostname to the `load-balancer-dns-name` output.
+With another DNS provider, create a `CNAME` record from the hostname to the `load_balancer_dns_name` output.
 
 ### 5. Check the server
 
@@ -122,7 +122,7 @@ curl -i https://gatling-ai.example.com/mcp
 ```
 
 The first answers once the server is ready. The second answers `401 Unauthorized`, with a `WWW-Authenticate` header
-whose `resource_metadata` URL starts with `server.public-base-url`: if it doesn't, fix that input.
+whose `resource_metadata` URL starts with `server.public_base_url`: if it doesn't, fix that input.
 
 The server's log is in the CloudWatch log group `/ecs/<name>-service`:
 
@@ -155,24 +155,24 @@ reads.
 | Name | Description | Default |
 |---|---|---|
 | `name` | Name of the deployment: the load balancer and its target group take it, the other resources start with it. 1 to 32 letters, digits and hyphens | `"gatling-ai-server"` |
-| `vpc-id` | ID of the VPC of the subnets | required |
-| `load-balancer.subnets` | At least two public subnets, in different Availability Zones | required |
-| `load-balancer.certificate-arn` | ARN of the ACM certificate of the public base URL's hostname | required |
-| `load-balancer.ingress-cidrs` | IPv4 CIDR blocks allowed to reach the load balancer on port 443 | `["0.0.0.0/0"]` |
-| `task.subnets` | Subnets of the task, in Availability Zones of `load-balancer.subnets` | required |
-| `task.security-groups` | Up to four security groups added to the task's own | `[]` |
-| `task.assign-public-ip` | Gives the task a public IP address, for public subnets | `true` |
+| `vpc_id` | ID of the VPC of the subnets | required |
+| `load_balancer.subnets` | At least two public subnets, in different Availability Zones | required |
+| `load_balancer.certificate_arn` | ARN of the ACM certificate of the public base URL's hostname | required |
+| `load_balancer.ingress_cidrs` | IPv4 CIDR blocks allowed to reach the load balancer on port 443 | `["0.0.0.0/0"]` |
+| `task.subnets` | Subnets of the task, in Availability Zones of `load_balancer.subnets` | required |
+| `task.security_groups` | Up to four security groups added to the task's own | `[]` |
+| `task.assign_public_ip` | Gives the task a public IP address, for public subnets | `true` |
 | `task.cpu` | CPU units of the task, with `task.memory` a [size Fargate supports](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html#fargate-tasks-size) | `1024` |
 | `task.memory` | Memory of the task, in MiB | `2048` |
-| `task.cpu-architecture` | `X86_64` or `ARM64` | `"X86_64"` |
+| `task.cpu_architecture` | `X86_64` or `ARM64` | `"X86_64"` |
 | `task.image` | Image of the server | `"gatlingcorp/gatling-ai-server:latest"` |
 | `task.environment` | Other settings of the server, as environment variables | `{}` |
-| `task.cloudwatch-logs.retention-in-days` | Days the server's log is kept | `30` |
-| `server.public-base-url` | The `https://` URL clients reach the server at, with no path | required |
-| `server.model.base-url` | Root of the OpenAI-compatible model endpoint, such as `https://api.openai.com/v1` | required |
+| `task.cloudwatch_logs.retention_in_days` | Days the server's log is kept | `30` |
+| `server.public_base_url` | The `https://` URL clients reach the server at, with no path | required |
+| `server.model.base_url` | Root of the OpenAI-compatible model endpoint, such as `https://api.openai.com/v1` | required |
 | `server.model.name` | Name of the model at the provider | required |
-| `server.model.api-key-secret-arn` | Full ARN of the Secrets Manager secret holding the model API key | required |
-| `server.request-state-key-secret-arn` | Full ARN of the Secrets Manager secret holding the MCP request state key | `null` |
+| `server.model.api_key_secret_arn` | Full ARN of the Secrets Manager secret holding the model API key | required |
+| `server.request_state_key_secret_arn` | Full ARN of the Secrets Manager secret holding the MCP request state key | `null` |
 | `tags` | Tags added to every resource | `{}` |
 
 ### Other settings of the server
@@ -199,8 +199,8 @@ task = {
 
 | Name | Description |
 |---|---|
-| `load-balancer-dns-name` | DNS name of the load balancer, which the public base URL's hostname points to |
-| `load-balancer-zone-id` | Route 53 hosted zone ID of the load balancer, for an alias record |
+| `load_balancer_dns_name` | DNS name of the load balancer, which the public base URL's hostname points to |
+| `load_balancer_zone_id` | Route 53 hosted zone ID of the load balancer, for an alias record |
 | `url` | The server's public base URL, with no trailing slash: MCP clients connect to it followed by `/mcp` |
 
 ## Data and restarts

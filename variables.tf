@@ -9,30 +9,30 @@ variable "name" {
   }
 }
 
-variable "vpc-id" {
+variable "vpc_id" {
   description = "ID of the VPC that holds the load balancer's and the task's subnets."
   type        = string
 }
 
-variable "load-balancer" {
+variable "load_balancer" {
   description = "The internet-facing HTTPS load balancer in front of the server."
   type = object({
     subnets         = list(string)
-    certificate-arn = string
-    ingress-cidrs   = optional(list(string), ["0.0.0.0/0"])
+    certificate_arn = string
+    ingress_cidrs   = optional(list(string), ["0.0.0.0/0"])
   })
 
   validation {
-    condition     = length(var.load-balancer.subnets) >= 2
-    error_message = "load-balancer.subnets must hold at least two public subnets, in different Availability Zones."
+    condition     = length(var.load_balancer.subnets) >= 2
+    error_message = "load_balancer.subnets must hold at least two public subnets, in different Availability Zones."
   }
 
   validation {
     condition = (
-      length(var.load-balancer.ingress-cidrs) > 0 &&
-      alltrue([for cidr in var.load-balancer.ingress-cidrs : can(cidrnetmask(cidr))])
+      length(var.load_balancer.ingress_cidrs) > 0 &&
+      alltrue([for cidr in var.load_balancer.ingress_cidrs : can(cidrnetmask(cidr))])
     )
-    error_message = "load-balancer.ingress-cidrs must hold at least one IPv4 CIDR block, such as 0.0.0.0/0."
+    error_message = "load_balancer.ingress_cidrs must hold at least one IPv4 CIDR block, such as 0.0.0.0/0."
   }
 }
 
@@ -40,15 +40,15 @@ variable "task" {
   description = "The ECS Fargate task that runs the server."
   type = object({
     subnets          = list(string)
-    security-groups  = optional(list(string), [])
-    assign-public-ip = optional(bool, true)
+    security_groups  = optional(list(string), [])
+    assign_public_ip = optional(bool, true)
     cpu              = optional(number, 1024)
     memory           = optional(number, 2048)
-    cpu-architecture = optional(string, "X86_64")
+    cpu_architecture = optional(string, "X86_64")
     image            = optional(string, "gatlingcorp/gatling-ai-server:latest")
     environment      = optional(map(string), {})
-    cloudwatch-logs = optional(object({
-      retention-in-days = optional(number, 30)
+    cloudwatch_logs = optional(object({
+      retention_in_days = optional(number, 30)
     }), {})
   })
 
@@ -58,8 +58,8 @@ variable "task" {
   }
 
   validation {
-    condition     = length(var.task.security-groups) <= 4
-    error_message = "task.security-groups takes at most 4 security groups: a Fargate task has at most 5, one of which is the module's."
+    condition     = length(var.task.security_groups) <= 4
+    error_message = "task.security_groups takes at most 4 security groups: a Fargate task has at most 5, one of which is the module's."
   }
 
   # The task sizes Fargate runs on Linux: ECS refuses any other pair, at apply, when it registers the task definition
@@ -78,8 +78,8 @@ variable "task" {
   }
 
   validation {
-    condition     = contains(["X86_64", "ARM64"], var.task.cpu-architecture)
-    error_message = "task.cpu-architecture must be X86_64 or ARM64."
+    condition     = contains(["X86_64", "ARM64"], var.task.cpu_architecture)
+    error_message = "task.cpu_architecture must be X86_64 or ARM64."
   }
 
   validation {
@@ -97,28 +97,28 @@ variable "task" {
 variable "server" {
   description = "The Gatling AI Server's settings."
   type = object({
-    public-base-url = string
+    public_base_url = string
     model = object({
-      base-url           = string
+      base_url           = string
       name               = string
-      api-key-secret-arn = string
+      api_key_secret_arn = string
     })
-    request-state-key-secret-arn = optional(string)
+    request_state_key_secret_arn = optional(string)
   })
 
   validation {
-    condition     = can(regex("^https://[^/?#@]+/?$", var.server.public-base-url))
-    error_message = "server.public-base-url must be the https URL MCP clients reach the server at, with a host and no path, such as https://gatling-ai.example.com."
+    condition     = can(regex("^https://[^/?#@]+/?$", var.server.public_base_url))
+    error_message = "server.public_base_url must be the https URL MCP clients reach the server at, with a host and no path, such as https://gatling-ai.example.com."
   }
 
   validation {
     condition = alltrue([
-      for arn in compact([var.server.model.api-key-secret-arn, var.server.request-state-key-secret-arn]) :
+      for arn in compact([var.server.model.api_key_secret_arn, var.server.request_state_key_secret_arn]) :
       # A full ARN ends with the hyphen and 6 random characters Secrets Manager adds to the name: the IAM policy names
       # the ARN as given, and a partial one matches no secret
       can(regex("^arn:[^:]+:secretsmanager:[^:]+:[^:]+:secret:[^:]+-[a-zA-Z0-9]{6}$", arn))
     ])
-    error_message = "server.model.api-key-secret-arn and server.request-state-key-secret-arn must be full ARNs of AWS Secrets Manager secrets, as create-secret prints them (ending with a hyphen and 6 random characters), with no JSON key."
+    error_message = "server.model.api_key_secret_arn and server.request_state_key_secret_arn must be full ARNs of AWS Secrets Manager secrets, as create-secret prints them (ending with a hyphen and 6 random characters), with no JSON key."
   }
 }
 

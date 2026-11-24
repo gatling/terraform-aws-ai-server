@@ -13,10 +13,10 @@ documentation is https://docs.gatling.io/ai/server/.
 | Path | What it holds |
 |---|---|
 | `versions.tf` | Terraform and AWS provider versions |
-| `variables.tf` | The inputs, kebab-case, as objects with `optional()` defaults and `validation` blocks |
+| `variables.tf` | The inputs, snake_case, as objects with `optional()` defaults and `validation` blocks |
 | `main.tf` | The locals (the container's environment and secrets) and the data sources |
 | `ecs.tf`, `iam.tf`, `alb.tf` | The service, task and log group; the two roles; the load balancer and security groups |
-| `outputs.tf` | The outputs, kebab-case |
+| `outputs.tf` | The outputs, snake_case |
 | `example/main.tf` | A complete example with placeholders; its `source = "../"` stands for `gatling/ai-server/aws` |
 | `samples/EcommApp.zip` | A JMeter plan to try a first conversion with |
 

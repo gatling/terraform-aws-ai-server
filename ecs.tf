@@ -1,6 +1,6 @@
 resource "aws_cloudwatch_log_group" "gatling_log_group" {
   name              = "/ecs/${var.name}-service"
-  retention_in_days = var.task.cloudwatch-logs.retention-in-days
+  retention_in_days = var.task.cloudwatch_logs.retention_in_days
   tags              = var.tags
 }
 
@@ -20,7 +20,7 @@ resource "aws_ecs_task_definition" "gatling_task" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = var.task.cpu-architecture
+    cpu_architecture        = var.task.cpu_architecture
   }
 
   # No volume and no read-only root file system: the server writes to /tmp and to /deployments/data, and a Fargate
@@ -65,8 +65,8 @@ resource "aws_ecs_service" "gatling_service" {
 
   network_configuration {
     subnets          = var.task.subnets
-    security_groups  = concat([aws_security_group.task.id], var.task.security-groups)
-    assign_public_ip = var.task.assign-public-ip
+    security_groups  = concat([aws_security_group.task.id], var.task.security_groups)
+    assign_public_ip = var.task.assign_public_ip
   }
 
   load_balancer {
@@ -89,7 +89,7 @@ resource "aws_ecs_service" "gatling_service" {
         data.aws_subnet.task[*].availability_zone,
         data.aws_subnet.load_balancer[*].availability_zone,
       )) == 0
-      error_message = "Every subnet of task.subnets must be in an Availability Zone of load-balancer.subnets: the load balancer sends no traffic to a task in another zone."
+      error_message = "Every subnet of task.subnets must be in an Availability Zone of load_balancer.subnets: the load balancer sends no traffic to a task in another zone."
     }
   }
 
