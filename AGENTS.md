@@ -54,7 +54,7 @@ action starts from `0.0.0` when no tag exists. A `*-milestone` bump only pushes 
 A change keeps every one of them:
 
 - **One task, never two.** `desired_count` 1, `deployment_minimum_healthy_percent` 0, `deployment_maximum_percent`
-  100: the server keeps its state in memory and in one SQLite file, so a second task would split it.
+  100: the server keeps its state in memory and on the task's own storage, so a second task would split it.
 - **The load balancer's idle timeout is at least 630 s.** A tool call answers at its end, up to 9 min 30 s after it
   starts (`GATLING_SERVER_SYNC_TIMEOUT`), and the timeout stays 60 s above that.
 - **Secrets only as Secrets Manager ARNs.** The model API key and the request state key reach the container as ECS

@@ -23,7 +23,8 @@ simulations for Gatling Enterprise users, from their AI assistant.
   - subnets for the task, in Availability Zones of the load balancer's subnets: public subnets, where the task gets a
     public IP address (`task.assign_public_ip = true`, the default), or private subnets with a NAT gateway
     (`task.assign_public_ip = false`). The task connects out over HTTPS to Docker Hub, which serves its image, to
-    `auth.gatling.io`, which signs users in, and to your model endpoint.
+    `auth.gatling.io`, which signs users in, and to your model endpoint. Allow `api.gatling.io` too: it is the Gatling
+    Enterprise API, which upcoming releases of the server call.
 - A hostname for the server, such as `gatling-ai.example.com`, in a DNS zone you manage, and an ACM certificate for it
   in the region you deploy to.
 - An OpenAI-compatible model endpoint, the model's name, and an API key.
@@ -184,8 +185,7 @@ reads.
 task = {
   subnets = ["<SubnetId>"]
   environment = {
-    GATLING_CONVERSIONS_HISTORY_ENABLED = "true"
-    QUARKUS_LOG_CONSOLE_JSON_ENABLED    = "true"
+    QUARKUS_LOG_CONSOLE_JSON_ENABLED = "true"
   }
 }
 ```
@@ -205,14 +205,12 @@ task = {
 
 ## Data and restarts
 
-The server's data resets at each restart. As the Gatling Control Plane's module, this module gives the task no
+The server keeps nothing across a restart. As the Gatling Control Plane's module, this module gives the task no
 persistent storage: every time the task stops, after an apply that changes it, a Fargate maintenance, or a crash, the
 server loses:
 
-- the conversions running, the uploads, and the download links, which it keeps in memory;
-- the model token counts of the current quota window, so the quota starts over, and the audit trail, which it keeps in
-  the task's storage;
-- the conversion history, when `GATLING_CONVERSIONS_HISTORY_ENABLED` is `true`.
+- the conversions in progress, the uploads, and the download links, which it keeps in memory;
+- the day's model token count, so the model token quota starts over.
 
 ECS starts the new task once the old one has stopped, so the server is unavailable in between: two tasks never run at
 once, since a second one would hold none of the first one's conversions.
