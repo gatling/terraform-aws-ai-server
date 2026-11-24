@@ -57,7 +57,7 @@ A secret encrypted with a customer managed KMS key also needs `kms:Decrypt` on t
 ```hcl
 module "ai_server" {
   source  = "gatling/ai-server/aws"
-  version = "0.1.0"
+  version = "~> 0.1"
 
   vpc_id = "<VpcId>"
 
