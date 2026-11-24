@@ -19,6 +19,39 @@ simulations for Gatling Enterprise users, from their AI assistant.
 
 - Terraform `>= 1.5`
 - AWS provider `>= 6.0`
+- An AWS identity to run Terraform with, allowed the following actions, by service. They create, read, tag, update and
+  delete what the module manages:
+  - ECS: `ecs:CreateCluster`, `ecs:DescribeClusters`, `ecs:DeleteCluster`, `ecs:RegisterTaskDefinition`,
+    `ecs:DescribeTaskDefinition`, `ecs:DeregisterTaskDefinition`, `ecs:CreateService`, `ecs:DescribeServices`,
+    `ecs:UpdateService`, `ecs:DeleteService`, `ecs:TagResource`, `ecs:UntagResource`;
+  - CloudWatch Logs: `logs:CreateLogGroup`, `logs:DescribeLogGroups`, `logs:PutRetentionPolicy`,
+    `logs:DeleteLogGroup`, `logs:ListTagsForResource`, `logs:TagResource`, `logs:UntagResource`;
+  - IAM: `iam:CreateRole`, `iam:GetRole`, `iam:ListRolePolicies`, `iam:ListAttachedRolePolicies`,
+    `iam:ListInstanceProfilesForRole`, `iam:DeleteRole`, `iam:TagRole`, `iam:UntagRole`, `iam:CreatePolicy`,
+    `iam:GetPolicy`, `iam:GetPolicyVersion`, `iam:ListPolicyVersions`, `iam:CreatePolicyVersion`,
+    `iam:DeletePolicyVersion`, `iam:DeletePolicy`, `iam:TagPolicy`, `iam:UntagPolicy`, `iam:AttachRolePolicy`,
+    `iam:DetachRolePolicy`, and `iam:PassRole` on the two roles the module creates, `<name>-role` and
+    `<name>-execution-role`. When the account does not have the service-linked roles `AWSServiceRoleForECS` and
+    `AWSServiceRoleForElasticLoadBalancing` yet, the identity also needs `iam:CreateServiceLinkedRole` for
+    `ecs.amazonaws.com` and `elasticloadbalancing.amazonaws.com`: ECS and Elastic Load Balancing create these roles
+    when the module creates its resources;
+  - Elastic Load Balancing: `elasticloadbalancing:CreateLoadBalancer`, `elasticloadbalancing:DescribeLoadBalancers`,
+    `elasticloadbalancing:DescribeLoadBalancerAttributes`, `elasticloadbalancing:ModifyLoadBalancerAttributes`,
+    `elasticloadbalancing:DescribeCapacityReservation`, `elasticloadbalancing:SetSecurityGroups`,
+    `elasticloadbalancing:SetSubnets`, `elasticloadbalancing:DeleteLoadBalancer`,
+    `elasticloadbalancing:CreateTargetGroup`, `elasticloadbalancing:DescribeTargetGroups`,
+    `elasticloadbalancing:DescribeTargetGroupAttributes`, `elasticloadbalancing:ModifyTargetGroup`,
+    `elasticloadbalancing:ModifyTargetGroupAttributes`, `elasticloadbalancing:DeleteTargetGroup`,
+    `elasticloadbalancing:CreateListener`, `elasticloadbalancing:DescribeListeners`,
+    `elasticloadbalancing:DescribeListenerAttributes`, `elasticloadbalancing:ModifyListener`,
+    `elasticloadbalancing:DeleteListener`, `elasticloadbalancing:DescribeTags`, `elasticloadbalancing:AddTags`,
+    `elasticloadbalancing:RemoveTags`;
+  - EC2: `ec2:CreateSecurityGroup`, `ec2:DescribeSecurityGroups`, `ec2:AuthorizeSecurityGroupIngress`,
+    `ec2:AuthorizeSecurityGroupEgress`, `ec2:RevokeSecurityGroupIngress`, `ec2:RevokeSecurityGroupEgress`,
+    `ec2:DeleteSecurityGroup`, `ec2:CreateTags`, `ec2:DeleteTags`, `ec2:DescribeSubnets`,
+    `ec2:DescribeNetworkInterfaces`, and `ec2:DescribeAccountAttributes`, `ec2:DescribeAddresses`,
+    `ec2:DescribeInternetGateways` and `ec2:DescribeVpcs`, which Elastic Load Balancing also requires to create the
+    load balancer and the target group.
 - A VPC with:
   - at least two public subnets in different Availability Zones for the load balancer, each a `/27` or larger with at
     least eight free IP addresses;
