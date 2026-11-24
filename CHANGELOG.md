@@ -7,3 +7,4 @@
 - Output the load balancer's DNS name and hosted zone ID, for a Route 53 alias record, and the server's URL.
 - Let the task reach Docker Hub, `auth.gatling.io`, the model endpoint, and `api.gatling.io`, the Gatling Enterprise API, which upcoming releases of the server call.
 - Mount no volume: the server keeps nothing across a restart, and the README lists what a restart resets.
+- List in the README the AWS permissions of the identity that runs Terraform, by service.
