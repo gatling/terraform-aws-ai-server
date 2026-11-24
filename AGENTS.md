@@ -45,9 +45,13 @@ output updates the README's tables and `example/main.tf` in the same commit.
 ## Release
 
 A person runs the `Release` workflow by hand, from the Actions tab, on `main`, and picks the bump. It tags `vX.Y.Z`,
-publishes `CHANGELOG.md` as the GitHub release's notes, then resets `CHANGELOG.md` to `No changes`. The Terraform
-Registry publishes each `v*` tag. Versions are semver: the first release, `0.1.0`, is the bump `minor`, since the
-action starts from `0.0.0` when no tag exists. A `*-milestone` bump only pushes a tag, with no release and no reset.
+publishes `CHANGELOG.md` as the GitHub release's notes, then resets `CHANGELOG.md` to `No changes`. Versions are
+semver: the first release, `0.1.0`, is the bump `minor`, since the action starts from `0.0.0` when no tag exists. A
+`*-milestone` bump only pushes a tag, with no release and no reset. The first time, once `v0.1.0` exists, a person
+publishes the module on the Terraform Registry by hand, as its
+[publishing page](https://developer.hashicorp.com/terraform/registry/modules/publish) says (Upload, sign in with
+GitHub, select this repository, Publish Module); the Registry then publishes each later `v*` tag through the webhook
+that first publish registers on the repository.
 
 ## Invariants
 
