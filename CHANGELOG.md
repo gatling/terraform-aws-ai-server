@@ -1,11 +1,1 @@
-- Deploy the Gatling AI Server as one ECS Fargate task, 1 vCPU and 2 GB by default, on x86_64 or ARM64, behind an internet-facing Application Load Balancer that serves HTTPS with your ACM certificate, TLS 1.2 and later.
-- Set the server's public base URL and model endpoint, read the model API key and the optional MCP request state key from AWS Secrets Manager, and pass any other setting of the server with `task.environment`.
-- Run one task at a time: a deployment stops the running task before it starts the next one.
-- Keep a client's connection open through the longest tool call, 9 min 30 s, with a 630-second idle timeout on the load balancer.
-- Restrict the task to HTTP from the load balancer, and the load balancer to HTTPS from `load_balancer.ingress_cidrs`.
-- Send the server's log to a CloudWatch log group, kept 30 days by default.
-- Output the load balancer's DNS name and hosted zone ID, for a Route 53 alias record, and the server's URL.
-- Let the task reach Docker Hub, `auth.gatling.io`, the model endpoint, and `api.gatling.io`, the Gatling Enterprise API, which upcoming releases of the server call.
-- Mount no volume: the server keeps nothing across a restart, and the README lists what a restart resets.
-- List in the README the AWS permissions of the identity that runs Terraform, by service.
-- Search the EcommApp sample by the product name its CSV defines: its Search request read `${product_name}`, which nothing sets, so JMeter and the converted simulation both sent that text as written.
+No changes
