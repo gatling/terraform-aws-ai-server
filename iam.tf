@@ -50,3 +50,30 @@ resource "aws_iam_role_policy_attachment" "asm_policy_attachment" {
   role       = aws_iam_role.gatling_execution_role.name
   policy_arn = aws_iam_policy.asm_policy.arn
 }
+
+# The execution role writes the server's log, through the awslogs driver: on a log group encrypted with a customer
+# managed key, CloudWatch Logs uses the key on behalf of the principal that writes
+resource "aws_iam_policy" "logs_kms_policy" {
+  count = var.task.cloudwatch_logs.kms_key_arn == null ? 0 : 1
+  name  = "${var.name}-logs-kms-policy"
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Effect   = "Allow",
+        Action   = ["kms:Encrypt", "kms:ReEncrypt*", "kms:Decrypt", "kms:GenerateDataKey*", "kms:Describe*"],
+        Resource = var.task.cloudwatch_logs.kms_key_arn,
+        Condition = {
+          StringEquals = { "kms:ViaService" = "logs.${data.aws_region.current.region}.amazonaws.com" }
+        }
+      }
+    ]
+  })
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy_attachment" "logs_kms_policy_attachment" {
+  count      = length(aws_iam_policy.logs_kms_policy)
+  role       = aws_iam_role.gatling_execution_role.name
+  policy_arn = aws_iam_policy.logs_kms_policy[count.index].arn
+}

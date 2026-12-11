@@ -14,6 +14,11 @@ module "ai_server" {
     subnets         = ["<PublicSubnetId1>", "<PublicSubnetId2>"]
     certificate_arn = "<CertificateARN>"
     # ingress_cidrs   = ["0.0.0.0/0"]
+    # Access logs to an S3 bucket of yours, in the same region, with the bucket policy the README shows
+    # access_logs = {
+    #   bucket = "<AccessLogsBucketName>"
+    #   prefix = "gatling-ai-server"
+    # }
   }
 
   task = {
@@ -32,6 +37,8 @@ module "ai_server" {
     # }
     # cloudwatch_logs = {
     #   retention_in_days = 30
+    #   # A KMS key of yours, in the same region, with the key policy the README shows
+    #   kms_key_arn = "arn:aws:kms:<Region>:<AccountId>:key/<KeyId>"
     # }
   }
 
