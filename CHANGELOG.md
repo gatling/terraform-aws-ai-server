@@ -1,2 +1,1 @@
-- Encrypt the server's log with your KMS key, given as `task.cloudwatch_logs.kms_key_arn`.
-- Write the load balancer's access logs to your S3 bucket, given as `load_balancer.access_logs`.
+No changes
