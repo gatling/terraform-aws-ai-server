@@ -12,7 +12,8 @@ simulations for Gatling Enterprise users, from their AI assistant.
 - Serves it over HTTPS on an internet-facing Application Load Balancer, with your ACM certificate
 - Reads the model API key and the MCP request state key from AWS Secrets Manager
 - Passes any other setting of the server as an environment variable
-- Sends the server's log to CloudWatch Logs
+- Sends the server's log to CloudWatch Logs, encrypted with your KMS key if you give one
+- Writes the load balancer's access logs to your S3 bucket if you give one
 - Creates the IAM roles and the security groups it needs
 
 ## Prerequisites
@@ -26,7 +27,10 @@ simulations for Gatling Enterprise users, from their AI assistant.
     `ecs:UpdateService`, `ecs:DeleteService`, `ecs:TagResource`, `ecs:UntagResource`;
   - CloudWatch Logs: `logs:CreateLogGroup`, `logs:DescribeLogGroups`, `logs:PutRetentionPolicy`,
     `logs:DeleteRetentionPolicy`, `logs:DeleteLogGroup`, `logs:ListTagsForResource`, `logs:TagResource`,
-    `logs:UntagResource`;
+    `logs:UntagResource`, and, to set, change or remove `task.cloudwatch_logs.kms_key_arn` on a log group the module
+    already created, `logs:AssociateKmsKey` and `logs:DisassociateKmsKey`;
+  - KMS, with `task.cloudwatch_logs.kms_key_arn`: `kms:DescribeKey` on that key, which CloudWatch Logs checks when it
+    creates the log group with the key;
   - IAM: `iam:CreateRole`, `iam:GetRole`, `iam:ListRolePolicies`, `iam:ListAttachedRolePolicies`,
     `iam:ListInstanceProfilesForRole`, `iam:DeleteRole`, `iam:TagRole`, `iam:UntagRole`, `iam:CreatePolicy`,
     `iam:GetPolicy`, `iam:GetPolicyVersion`, `iam:ListPolicyVersions`, `iam:CreatePolicyVersion`,
@@ -197,6 +201,8 @@ reads.
 | `load_balancer.subnets` | At least two public subnets, in different Availability Zones | required |
 | `load_balancer.certificate_arn` | ARN of the ACM certificate of the public base URL's hostname | required |
 | `load_balancer.ingress_cidrs` | IPv4 CIDR blocks allowed to reach the load balancer on port 443 | `["0.0.0.0/0"]` |
+| `load_balancer.access_logs.bucket` | Name of the S3 bucket the load balancer writes its [access logs](#write-the-load-balancers-access-logs-to-s3) to; without `load_balancer.access_logs`, it writes none | `null` |
+| `load_balancer.access_logs.prefix` | Prefix of the access logs' keys in the bucket | `null` |
 | `task.subnets` | Subnets of the task, in Availability Zones of `load_balancer.subnets` | required |
 | `task.security_groups` | Up to four security groups added to the task's own | `[]` |
 | `task.assign_public_ip` | Gives the task a public IP address, for public subnets | `true` |
@@ -206,6 +212,7 @@ reads.
 | `task.image` | Image of the server | `"gatlingcorp/gatling-ai-server:latest"` |
 | `task.environment` | Other settings of the server, as environment variables | `{}` |
 | `task.cloudwatch_logs.retention_in_days` | Days the server's log is kept | `30` |
+| `task.cloudwatch_logs.kms_key_arn` | ARN of the [KMS key the server's log is encrypted with](#encrypt-the-servers-log-with-your-kms-key); without it, CloudWatch Logs encrypts the log with a key AWS manages | `null` |
 | `server.public_base_url` | The `https://` URL clients reach the server at, with no path | required |
 | `server.model.base_url` | Root of the OpenAI-compatible model endpoint, such as `https://api.openai.com/v1` | required |
 | `server.model.name` | Name of the model at the provider | required |
@@ -231,6 +238,72 @@ task = {
   `GATLING_SERVER_SYNC_TIMEOUT` at or below its default, `PT9M30S`.
 - Put no secret there: the environment is readable in the task definition and stored in the Terraform state. The module
   refuses the variables it sets from `server`.
+
+### Encrypt the server's log with your KMS key
+
+CloudWatch Logs encrypts the server's log with a key AWS manages. To encrypt it with a key of yours, give the key's ARN:
+
+```hcl
+task = {
+  subnets = ["<SubnetId>"]
+  cloudwatch_logs = {
+    kms_key_arn = "arn:aws:kms:<Region>:<AccountId>:key/<KeyId>"
+  }
+}
+```
+
+The key must be a symmetric KMS key in the region you deploy to, and its key policy must let CloudWatch Logs use it for
+the log group, as [AWS documents](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/encrypt-log-data-kms.html):
+
+```json
+{
+  "Effect": "Allow",
+  "Principal": { "Service": "logs.<Region>.amazonaws.com" },
+  "Action": ["kms:Encrypt", "kms:Decrypt", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:Describe*"],
+  "Resource": "*",
+  "Condition": {
+    "ArnEquals": {
+      "kms:EncryptionContext:aws:logs:arn": "arn:aws:logs:<Region>:<AccountId>:log-group:/ecs/<name>-service"
+    }
+  }
+}
+```
+
+The module grants the role `<name>-execution-role`, which writes the log, the KMS actions on that key that CloudWatch
+Logs needs, only through CloudWatch Logs (`kms:ViaService`). That grant takes effect when the key policy lets IAM
+policies grant access to the key, as the default key policy does. Whoever reads the log needs the same actions.
+
+### Write the load balancer's access logs to S3
+
+The load balancer writes no access logs. To write them to an S3 bucket of yours, give its name:
+
+```hcl
+load_balancer = {
+  subnets         = ["<PublicSubnetId1>", "<PublicSubnetId2>"]
+  certificate_arn = "<CertificateARN>"
+  access_logs = {
+    bucket = "<AccessLogsBucketName>"
+    prefix = "gatling-ai-server"
+  }
+}
+```
+
+As [AWS documents](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html),
+the bucket must be in the region you deploy to and encrypted with Amazon S3 managed keys (SSE-S3), the only server-side
+encryption access logs support. Its bucket policy must let Elastic Load Balancing write to it:
+
+```json
+{
+  "Effect": "Allow",
+  "Principal": { "Service": "logdelivery.elasticloadbalancing.amazonaws.com" },
+  "Action": "s3:PutObject",
+  "Resource": "arn:aws:s3:::<AccessLogsBucketName>/gatling-ai-server/AWSLogs/<AccountId>/*"
+}
+```
+
+Without a prefix, the resource is `arn:aws:s3:::<AccessLogsBucketName>/AWSLogs/<AccountId>/*`. The prefix must not
+contain `AWSLogs`: Elastic Load Balancing adds `AWSLogs/<AccountId>/` after it. Setting `load_balancer.access_logs`
+back to `null` turns the access logs off.
 
 ## Outputs
 
@@ -269,7 +342,8 @@ starts.
 terraform destroy
 ```
 
-The log group goes with the module. Then delete the DNS record and the secrets:
+The log group goes with the module; the access logs stay in your bucket, and your KMS key stays as it is. Then delete
+the DNS record and the secrets:
 
 ```console
 aws secretsmanager delete-secret --secret-id <SecretARN>

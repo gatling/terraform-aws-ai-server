@@ -1,7 +1,19 @@
 resource "aws_cloudwatch_log_group" "gatling_log_group" {
   name              = "/ecs/${var.name}-service"
   retention_in_days = var.task.cloudwatch_logs.retention_in_days
-  tags              = var.tags
+  # Without a key of yours, CloudWatch Logs encrypts the log with a key AWS manages
+  kms_key_id = var.task.cloudwatch_logs.kms_key_arn
+  tags       = var.tags
+
+  lifecycle {
+    precondition {
+      condition = (
+        var.task.cloudwatch_logs.kms_key_arn == null ? true :
+        split(":", var.task.cloudwatch_logs.kms_key_arn)[3] == data.aws_region.current.region
+      )
+      error_message = "task.cloudwatch_logs.kms_key_arn must be a key of the Region the module deploys to: CloudWatch Logs uses a key of its own Region only."
+    }
+  }
 }
 
 resource "aws_ecs_cluster" "gatling_cluster" {
@@ -76,11 +88,12 @@ resource "aws_ecs_service" "gatling_service" {
   }
 
   # ECS refuses a target group no listener forwards to, and a task starts only once its execution role can read the
-  # secrets
+  # secrets and write to the log group
   depends_on = [
     aws_lb_listener.https,
     aws_iam_role_policy_attachment.execution_policy_attachment,
     aws_iam_role_policy_attachment.asm_policy_attachment,
+    aws_iam_role_policy_attachment.logs_kms_policy_attachment,
   ]
 
   lifecycle {

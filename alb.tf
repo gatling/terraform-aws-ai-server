@@ -57,6 +57,14 @@ resource "aws_lb" "gatling_load_balancer" {
   # open 60 s longer
   idle_timeout = 630
 
+  # Always written, and off unless load_balancer.access_logs is set: the AWS provider ignores a removed access_logs block,
+  # so removing it would leave the access logs on
+  access_logs {
+    enabled = var.load_balancer.access_logs != null
+    bucket  = try(var.load_balancer.access_logs.bucket, "")
+    prefix  = try(var.load_balancer.access_logs.prefix, null)
+  }
+
   lifecycle {
     precondition {
       condition     = length(distinct(data.aws_subnet.load_balancer[*].availability_zone)) == length(var.load_balancer.subnets)

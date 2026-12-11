@@ -20,6 +20,10 @@ variable "load_balancer" {
     subnets         = list(string)
     certificate_arn = string
     ingress_cidrs   = optional(list(string), ["0.0.0.0/0"])
+    access_logs = optional(object({
+      bucket = string
+      prefix = optional(string)
+    }))
   })
 
   validation {
@@ -33,6 +37,23 @@ variable "load_balancer" {
       alltrue([for cidr in var.load_balancer.ingress_cidrs : can(cidrnetmask(cidr))])
     )
     error_message = "load_balancer.ingress_cidrs must hold at least one IPv4 CIDR block, such as 0.0.0.0/0."
+  }
+
+  validation {
+    condition = (
+      var.load_balancer.access_logs == null ? true :
+      can(regex("^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", var.load_balancer.access_logs.bucket))
+    )
+    error_message = "load_balancer.access_logs.bucket must be the name of an S3 bucket, such as my-access-logs, not its ARN or its s3:// URL."
+  }
+
+  validation {
+    condition = (
+      var.load_balancer.access_logs == null ? true :
+      var.load_balancer.access_logs.prefix == null ? true :
+      !strcontains(var.load_balancer.access_logs.prefix, "AWSLogs")
+    )
+    error_message = "load_balancer.access_logs.prefix must not contain AWSLogs: Elastic Load Balancing adds AWSLogs/<AccountId>/ after the prefix itself."
   }
 }
 
@@ -49,12 +70,22 @@ variable "task" {
     environment      = optional(map(string), {})
     cloudwatch_logs = optional(object({
       retention_in_days = optional(number, 30)
+      kms_key_arn       = optional(string)
     }), {})
   })
 
   validation {
     condition     = length(var.task.subnets) > 0
     error_message = "task.subnets must not be empty."
+  }
+
+  validation {
+    condition = (
+      var.task.cloudwatch_logs.kms_key_arn == null ? true :
+      # CloudWatch Logs takes the key's ARN only: neither its ID nor an alias
+      can(regex("^arn:[^:]+:kms:[^:]+:[0-9]{12}:key/[a-zA-Z0-9-]+$", var.task.cloudwatch_logs.kms_key_arn))
+    )
+    error_message = "task.cloudwatch_logs.kms_key_arn must be the ARN of a KMS key, such as arn:aws:kms:<Region>:<AccountId>:key/<KeyId>, not its ID or an alias."
   }
 
   validation {
