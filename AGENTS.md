@@ -59,8 +59,8 @@ curl -fsS https://registry.terraform.io/v1/modules/gatling/ai-server/aws/version
 ```
 
 When it does not, a few minutes after the tag, a Registry owner signs in to the Registry with GitHub, opens the
-module's page and clicks Resync Module under Manage Module. The page asks for a resync only then, since it syncs every
-version of the module again.
+module's page and clicks Resync Module under Manage Module. HashiCorp's publishing page asks for a resync only then,
+since a resync syncs every version of the module again.
 
 ## Invariants
 
